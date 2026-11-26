@@ -51,10 +51,11 @@ VS Code 上で Word / Excel / PowerPoint ファイルを閲覧・操作する拡
 
 ```
 packages/
-  core/        # OOXML 読み書き・Operation 定義。VS Code 非依存、Node 単体でテスト可能
-  extension/   # VS Code 拡張本体（CustomEditor, commands, LM tools）
-  webview/     # Webview UI（Word/Excel/PPT ビュー）
-test-fixtures/ # 各形式のサンプルファイル（ラウンドトリップ検証用）
+  core/              # OOXML 読み書き・Operation 定義。VS Code 非依存、Node 単体でテスト可能
+  vscode-extension/  # VS Code 拡張本体（CustomEditor, commands, LM tools）
+  viewer/            # Webview UI（Word/Excel/PPT ビュー）。Chrome 拡張と共通
+  chrome-extension/  # Chrome 拡張（docs/chrome-plan.md）
+test-fixtures/       # 各形式のサンプルファイル（ラウンドトリップ検証用）
 ```
 
 `core` を VS Code から切り離すことで、ラウンドトリップテスト（開く→編集→保存→再読込→未変更パートが同一か）を高速に回せる。

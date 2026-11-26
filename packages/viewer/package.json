@@ -1,5 +1,5 @@
 {
-  "name": "@office-workbench/webview",
+  "name": "@office-workbench/viewer",
   "version": "0.0.1",
   "private": true,
   "type": "module",

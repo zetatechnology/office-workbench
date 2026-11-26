@@ -48,17 +48,20 @@ VS Code 版と同じ core / webview を使い、Chrome 拡張機能として Wor
 
 ```
 packages/
-  core/        既存（変更なし）
-  webview/     既存（host.ts と pdf の worker 読み込みを差し替え可能にする小改修）
-  extension/   既存（VS Code）
-  chrome/      新規
-    manifest.json
+  core/               解析・編集のロジック（共通）
+  viewer/             表示・編集の画面（共通。旧 webview。pdf の worker 読み込みを差し替え可能にする小改修）
+  vscode-extension/   VS Code 拡張（旧 extension）
+  chrome-extension/   Chrome 拡張（新規）
+    manifest.json       version はビルド時に入れる
+    static/             launcher.html / viewer.html
     src/background.ts   service worker
+    src/common/         ファイル種別・IndexedDB・タブで開く処理・テーマ（--vscode-* 変数のライト / ダーク）
     src/launcher/       ランチャー画面
-    src/host/           ChromeHost（セッション・保存・キー操作）
-    src/theme.css       --vscode-* 変数のライト / ダーク定義
-    icons/
+    src/viewer/         ビューア（in-page のホスト。セッション・今後は保存・キー操作）
+    test/
 ```
+
+ビューアのバンドルは各拡張機能の `dist/webview/` に出力する（VS Code の webview 用 HTML と Chrome の viewer.html が参照する場所）。
 
 ## 4. ファイルの開き方・保存
 
@@ -90,10 +93,10 @@ packages/
 
 ## 7. ビルド・テスト・配布
 
-- `scripts/build.mjs` に Chrome 用の出力（`packages/chrome/dist`）を追加。webview バンドルは共通、`manifest.json`・アイコン・`pdfjs/`・`ThirdPartyNotices.txt`・`LICENSE` をコピー
+- `scripts/build.mjs` に Chrome 用の出力（`packages/chrome-extension/dist`）を追加。webview バンドルは共通、`manifest.json`・アイコン・`pdfjs/`・`ThirdPartyNotices.txt`・`LICENSE` をコピー
 - `npm run package:chrome` で Web Store 用の zip を作る。`manifest.json` の `version` はルートのバージョンと合わせる
 - テスト: core は既存の Vitest。ChromeHost のセッション管理（Undo / Redo・未保存カウント・保存の順序）は DOM・Chrome API から切り離して Vitest で検証
-- 動作確認: `chrome://extensions` →「パッケージ化されていない拡張機能を読み込む」で `packages/chrome/dist`。必要になれば Puppeteer で E2E
+- 動作確認: `chrome://extensions` →「パッケージ化されていない拡張機能を読み込む」で `packages/chrome-extension/dist`。必要になれば Puppeteer で E2E
 
 ## 8. マイルストーン
 

@@ -1,10 +1,10 @@
 {
-  "name": "@office-workbench/chrome",
+  "name": "@office-workbench/chrome-extension",
   "version": "0.0.1",
   "private": true,
   "type": "module",
   "dependencies": {
     "@office-workbench/core": "*",
-    "@office-workbench/webview": "*"
+    "@office-workbench/viewer": "*"
   }
 }

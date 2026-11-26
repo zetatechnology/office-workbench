@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const outDir = path.join(root, 'packages/extension/dist');
-const chromeDir = path.join(root, 'packages/chrome');
+const outDir = path.join(root, 'packages/vscode-extension/dist');
+const chromeDir = path.join(root, 'packages/chrome-extension');
 const chromeOutDir = path.join(chromeDir, 'dist');
 const watch = process.argv.includes('--watch');
 const production = process.argv.includes('--production');
@@ -16,10 +16,10 @@ function webviewConfigs(dir) {
   return [
     {
       entryPoints: {
-        docx: path.join(root, 'packages/webview/src/docx/main.ts'),
-        xlsx: path.join(root, 'packages/webview/src/xlsx/main.ts'),
-        pptx: path.join(root, 'packages/webview/src/pptx/main.ts'),
-        pdf: path.join(root, 'packages/webview/src/pdf/main.ts'),
+        docx: path.join(root, 'packages/viewer/src/docx/main.ts'),
+        xlsx: path.join(root, 'packages/viewer/src/xlsx/main.ts'),
+        pptx: path.join(root, 'packages/viewer/src/pptx/main.ts'),
+        pdf: path.join(root, 'packages/viewer/src/pdf/main.ts'),
       },
       outdir: path.join(dir, 'webview'),
       bundle: true,
@@ -43,7 +43,7 @@ function webviewConfigs(dir) {
 /** @type {esbuild.BuildOptions[]} */
 const configs = [
   {
-    entryPoints: [path.join(root, 'packages/extension/src/extension.ts')],
+    entryPoints: [path.join(root, 'packages/vscode-extension/src/extension.ts')],
     outfile: path.join(outDir, 'extension.js'),
     bundle: true,
     platform: 'node',
@@ -97,10 +97,10 @@ for (const config of configs) {
 if (!watch) {
   // Both extensions bundle the same packages (the Chrome code adds none of its own).
   const notices = await thirdPartyNotices([...bundledPackages]);
-  await writeFile(path.join(root, 'packages/extension/ThirdPartyNotices.txt'), notices);
+  await writeFile(path.join(root, 'packages/vscode-extension/ThirdPartyNotices.txt'), notices);
   await writeFile(path.join(chromeOutDir, 'ThirdPartyNotices.txt'), notices);
   // vsce reads the license from the extension folder; the source of truth is the repository root.
-  await cp(path.join(root, 'LICENSE'), path.join(root, 'packages/extension/LICENSE'));
+  await cp(path.join(root, 'LICENSE'), path.join(root, 'packages/vscode-extension/LICENSE'));
   await cp(path.join(root, 'LICENSE'), path.join(chromeOutDir, 'LICENSE'));
 }
 
@@ -108,8 +108,8 @@ if (!watch) {
 async function copyChromeStatic() {
   await mkdir(chromeOutDir, { recursive: true });
   await cp(path.join(chromeDir, 'static'), chromeOutDir, { recursive: true });
-  await cp(path.join(root, 'packages/extension/images/icon.png'), path.join(chromeOutDir, 'icon.png'));
-  const { version } = JSON.parse(await readFile(path.join(root, 'packages/extension/package.json'), 'utf8'));
+  await cp(path.join(root, 'packages/vscode-extension/images/icon.png'), path.join(chromeOutDir, 'icon.png'));
+  const { version } = JSON.parse(await readFile(path.join(root, 'packages/vscode-extension/package.json'), 'utf8'));
   const manifest = JSON.parse(await readFile(path.join(chromeDir, 'manifest.json'), 'utf8'));
   manifest.version = version;
   await writeFile(path.join(chromeOutDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
