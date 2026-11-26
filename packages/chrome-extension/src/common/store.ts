@@ -43,6 +43,11 @@ export async function putFile(source: FileSource): Promise<string> {
   return record.id;
 }
 
+/** Replaces a stored file (e.g. after "Save as" points it at a new file). */
+export async function updateFile(record: StoredFile): Promise<void> {
+  await transact('readwrite', (store) => store.put(record));
+}
+
 export function getFile(id: string): Promise<StoredFile | undefined> {
   return transact('readonly', (store) => store.get(id) as IDBRequest<StoredFile | undefined>);
 }

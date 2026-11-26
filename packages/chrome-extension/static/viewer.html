@@ -10,8 +10,17 @@
 <body class="ow-viewer" data-assets="webview" data-worker="url">
   <header class="ow-header">
     <span class="ow-file-name" id="file-name"></span>
-    <span class="ow-badge" id="badge" hidden>Read-only</span>
+    <span class="ow-dirty" id="dirty" title="Unsaved changes" hidden>●</span>
+    <span class="ow-badge" id="badge" hidden></span>
     <span class="ow-spacer"></span>
+    <span class="ow-edit-actions" id="edit-actions" hidden>
+      <button type="button" class="ow-header-button" id="undo-button" title="Undo (Ctrl+Z)" disabled>Undo</button>
+      <button type="button" class="ow-header-button" id="redo-button" title="Redo (Ctrl+Y)" disabled>Redo</button>
+      <span class="ow-header-sep"></span>
+      <button type="button" class="ow-header-button" id="save-button" title="Save (Ctrl+S)" disabled>Save</button>
+      <button type="button" class="ow-header-button" id="save-as-button" title="Save as (Ctrl+Shift+S)">Save as…</button>
+      <span class="ow-header-sep"></span>
+    </span>
     <button type="button" class="ow-header-button" id="open-button" title="Open files in new tabs">Open…</button>
   </header>
   <div id="app"></div>

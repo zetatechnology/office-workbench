@@ -35,19 +35,36 @@ export interface FileSource {
   file?: File;
 }
 
+const MIME_TYPES: Record<FileFormat, Record<string, string[]>> = {
+  docx: { 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx', '.docm'] },
+  xlsx: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx', '.xlsm'] },
+  pptx: { 'application/vnd.openxmlformats-officedocument.presentationml.presentation': ['.pptx', '.pptm'] },
+  pdf: { 'application/pdf': ['.pdf'] },
+  csv: { 'text/csv': ['.csv'], 'text/tab-separated-values': ['.tsv', '.tab'] },
+};
+
+const FORMAT_NAMES: Record<FileFormat, string> = {
+  docx: 'Word document',
+  xlsx: 'Excel workbook',
+  pptx: 'PowerPoint presentation',
+  pdf: 'PDF document',
+  csv: 'CSV / TSV file',
+};
+
 const PICKER_TYPES = [
-  {
-    description: 'Office documents',
-    accept: {
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx', '.docm'],
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx', '.xlsm'],
-      'application/vnd.openxmlformats-officedocument.presentationml.presentation': ['.pptx', '.pptm'],
-      'application/pdf': ['.pdf'],
-      'text/csv': ['.csv'],
-      'text/tab-separated-values': ['.tsv', '.tab'],
-    },
-  },
+  { description: 'Office documents', accept: Object.assign({}, ...Object.values(MIME_TYPES)) as Record<string, string[]> },
 ];
+
+/**
+ * Save-as choices for a file: only its own extension, since the contents stay in that format
+ * (a .xlsm stays .xlsm, a .tsv keeps tabs).
+ */
+export function saveTypes(name: string): { description: string; accept: Record<string, string[]> }[] {
+  const format = formatOf(name);
+  if (!format) return [];
+  const [mime] = Object.keys(MIME_TYPES[format]);
+  return [{ description: FORMAT_NAMES[format], accept: { [mime]: [`.${extensionOf(name)}`] } }];
+}
 
 /** Asks for files with the system picker; resolves empty when cancelled. */
 export async function pickFiles(): Promise<FileSource[]> {

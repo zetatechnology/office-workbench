@@ -69,8 +69,40 @@ body.ow-viewer > #app {
   cursor: pointer;
 }
 
-.ow-header-button:hover {
+.ow-header-button:hover:not(:disabled) {
   background: var(--vscode-toolbar-hoverBackground);
+}
+
+.ow-header-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ow-header-button:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+}
+
+.ow-edit-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ow-edit-actions[hidden],
+.ow-dirty[hidden] {
+  display: none;
+}
+
+.ow-header-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--vscode-panel-border);
+}
+
+.ow-dirty {
+  color: var(--vscode-descriptionForeground);
+  font-size: 11px;
 }
 
 /* Shown in #app before the view loads (the view's own styles are not there yet). */

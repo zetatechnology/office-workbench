@@ -1,55 +1,128 @@
-// The host side of one viewer tab: answers the view's requests from a core session, the way the
-// VS Code extension host does. Independent of the DOM and the Chrome APIs so it can be tested.
+// The host side of one viewer tab: answers the view's requests from a core session and keeps the
+// undo/redo history, the way the VS Code extension host does. Independent of the DOM and the
+// Chrome APIs so it can be tested; reading and writing the file is up to the page.
 import {
-  CsvSession, PresentationSession, ViewerBackend, WordSession, WorkbookSession, type HostMessage, type WebviewMessage,
+  CsvSession, EditError, PresentationSession, ViewerBackend, WordSession, WorkbookSession,
+  type AnyEditOp, type EditSession, type HostMessage, type SessionEdit, type WebviewMessage,
 } from '@office-workbench/core';
 import type { FileFormat } from '../common/files';
 
-export interface ViewerHost {
-  handle(message: WebviewMessage): Promise<HostMessage[]>;
+export function isEditable(format: FileFormat): boolean {
+  return format !== 'pdf';
 }
 
-const READ_ONLY_NOTICE = 'Editing is not available in Chrome yet.';
-
-/**
- * Read-only for now: the sessions are the editable ones (so editing can be switched on later),
- * with their messages marked read-only and edits refused.
- */
-export function createViewerHost(format: FileFormat, fileName: string, data: Uint8Array): ViewerHost {
-  if (format === 'pdf') return new ViewerBackend('pdf', fileName, async () => data);
-  const session =
-    format === 'csv' ? new CsvSession(fileName, data)
-    : format === 'xlsx' ? new WorkbookSession(fileName, data)
-    : format === 'docx' ? new WordSession(fileName, data)
-    : new PresentationSession(fileName, data);
-  return {
-    async handle(message) {
-      switch (message.type) {
-        case 'edit':
-          return [{ type: 'notice', message: READ_ONLY_NOTICE }, { type: 'edited', ok: false }];
-        case 'save':
-          return [];
-        default:
-          return readOnly(await session.handle(message));
-      }
-    },
-  };
+function createSession(format: FileFormat, fileName: string, data: Uint8Array): EditSession<AnyEditOp> {
+  switch (format) {
+    case 'csv':
+      return new CsvSession(fileName, data) as EditSession<AnyEditOp>;
+    case 'xlsx':
+      return new WorkbookSession(fileName, data) as EditSession<AnyEditOp>;
+    case 'docx':
+      return new WordSession(fileName, data) as EditSession<AnyEditOp>;
+    default:
+      return new PresentationSession(fileName, data) as EditSession<AnyEditOp>;
+  }
 }
 
-/** Marks the messages that tell a view whether it may edit as read-only. */
-export function readOnly(messages: HostMessage[]): HostMessage[] {
-  return messages.flatMap((message): HostMessage[] => {
-    switch (message.type) {
-      case 'workbook':
-        return [{ ...message, editable: false }];
-      case 'presentation':
-        return [{ ...message, editable: false }];
-      case 'docx':
-        return [{ ...message, blocks: undefined }];
-      case 'docxOutline':
-        return [];
-      default:
-        return [message];
+/** One open file: the view's requests, edits with undo/redo, and whether there are unsaved changes. */
+export class DocumentHost {
+  private readonly session?: EditSession<AnyEditOp>;
+  private readonly backend?: ViewerBackend;
+  private data: Uint8Array;
+  private undoStack: SessionEdit[] = [];
+  private redoStack: SessionEdit[] = [];
+  /** The edit on top of the undo stack when the file was last saved or loaded (null: none). */
+  private savedAt: SessionEdit | null = null;
+  /** Called when `dirty`, `canUndo` or `canRedo` may have changed. */
+  onDidChange: () => void = () => undefined;
+
+  constructor(
+    readonly format: FileFormat,
+    fileName: string,
+    data: Uint8Array,
+  ) {
+    this.data = data;
+    if (isEditable(format)) this.session = createSession(format, fileName, data);
+    else this.backend = new ViewerBackend('pdf', fileName, async () => this.data);
+  }
+
+  get editable(): boolean {
+    return !!this.session;
+  }
+
+  get dirty(): boolean {
+    return this.top !== this.savedAt;
+  }
+
+  get canUndo(): boolean {
+    return this.undoStack.length > 0;
+  }
+
+  get canRedo(): boolean {
+    return this.redoStack.length > 0;
+  }
+
+  private get top(): SessionEdit | null {
+    return this.undoStack.at(-1) ?? null;
+  }
+
+  /** Requests from the view (`save` is handled by the page, which owns the file). */
+  async handle(message: WebviewMessage): Promise<HostMessage[]> {
+    if (this.backend) return message.type === 'edit' ? [{ type: 'edited', ok: false }] : this.backend.handle(message);
+    const session = this.session!;
+    if (message.type === 'save') return [];
+    if (message.type !== 'edit') return session.handle(message);
+    try {
+      const edit = await session.edit(message.op);
+      this.undoStack.push(edit);
+      this.redoStack = [];
+      this.onDidChange();
+      return [...edit.messages, { type: 'edited', ok: true }];
+    } catch (e) {
+      if (!(e instanceof EditError)) console.error(e);
+      return [{ type: 'notice', message: e instanceof Error ? e.message : String(e) }, { type: 'edited', ok: false }];
     }
-  });
+  }
+
+  async undo(): Promise<HostMessage[]> {
+    const edit = this.undoStack.pop();
+    if (!edit) return [];
+    this.redoStack.push(edit);
+    this.onDidChange();
+    return edit.undo();
+  }
+
+  async redo(): Promise<HostMessage[]> {
+    const edit = this.redoStack.pop();
+    if (!edit) return [];
+    this.undoStack.push(edit);
+    this.onDidChange();
+    return edit.redo();
+  }
+
+  /** The file as it is now. Call `markSaved` once it is written. */
+  contents(): Promise<Uint8Array> {
+    if (!this.session) return Promise.resolve(this.data);
+    return this.session.save();
+  }
+
+  markSaved(): void {
+    this.savedAt = this.top;
+    this.onDidChange();
+  }
+
+  /** Replaces the contents (the file changed on disk) and returns the messages to show it. */
+  async reset(data: Uint8Array): Promise<HostMessage[]> {
+    this.data = data;
+    this.undoStack = [];
+    this.redoStack = [];
+    this.savedAt = null;
+    this.onDidChange();
+    if (this.backend) {
+      this.backend.invalidate();
+      return this.backend.handle({ type: 'ready' });
+    }
+    this.session!.reset(data);
+    return this.session!.handle({ type: 'ready' });
+  }
 }
