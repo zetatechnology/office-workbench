@@ -1,15 +1,12 @@
 // The host side of one viewer tab: answers the view's requests from a core session and keeps the
-// undo/redo history, the way the VS Code extension host does. Independent of the DOM and the
-// Chrome APIs so it can be tested; reading and writing the file is up to the page.
+// undo/redo history, the way the VS Code extension host does. It runs in the document worker
+// (worker.ts); independent of the DOM and the Chrome APIs so it can be tested. Reading and
+// writing the file is up to the page.
 import {
   CsvSession, EditError, PresentationSession, ViewerBackend, WordSession, WorkbookSession,
   type AnyEditOp, type EditSession, type HostMessage, type SessionEdit, type WebviewMessage,
 } from '@office-workbench/core';
-import type { FileFormat } from '../common/files';
-
-export function isEditable(format: FileFormat): boolean {
-  return format !== 'pdf';
-}
+import { isEditable, type FileFormat } from '../common/files';
 
 function createSession(format: FileFormat, fileName: string, data: Uint8Array): EditSession<AnyEditOp> {
   switch (format) {

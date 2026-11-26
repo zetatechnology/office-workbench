@@ -4,24 +4,24 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Office Workbench</title>
-  <link rel="icon" href="icon.png">
+  <link rel="icon" href="icons/icon-32.png">
   <link rel="stylesheet" href="viewer.css">
 </head>
 <body class="ow-viewer" data-assets="webview" data-worker="url">
   <header class="ow-header">
     <span class="ow-file-name" id="file-name"></span>
-    <span class="ow-dirty" id="dirty" title="Unsaved changes" hidden>●</span>
+    <span class="ow-dirty" id="dirty" data-i18n-title="unsaved" hidden>●</span>
     <span class="ow-badge" id="badge" hidden></span>
     <span class="ow-spacer"></span>
     <span class="ow-edit-actions" id="edit-actions" hidden>
-      <button type="button" class="ow-header-button" id="undo-button" title="Undo (Ctrl+Z)" disabled>Undo</button>
-      <button type="button" class="ow-header-button" id="redo-button" title="Redo (Ctrl+Y)" disabled>Redo</button>
+      <button type="button" class="ow-header-button" id="undo-button" data-i18n="undo" data-i18n-title="undoTitle" disabled>Undo</button>
+      <button type="button" class="ow-header-button" id="redo-button" data-i18n="redo" data-i18n-title="redoTitle" disabled>Redo</button>
       <span class="ow-header-sep"></span>
-      <button type="button" class="ow-header-button" id="save-button" title="Save (Ctrl+S)" disabled>Save</button>
-      <button type="button" class="ow-header-button" id="save-as-button" title="Save as (Ctrl+Shift+S)">Save as…</button>
+      <button type="button" class="ow-header-button" id="save-button" data-i18n="save" data-i18n-title="saveTitle" disabled>Save</button>
+      <button type="button" class="ow-header-button" id="save-as-button" data-i18n="saveAs" data-i18n-title="saveAsTitle">Save as…</button>
       <span class="ow-header-sep"></span>
     </span>
-    <button type="button" class="ow-header-button" id="open-button" title="Open files in new tabs">Open…</button>
+    <button type="button" class="ow-header-button" id="open-button" data-i18n="open" data-i18n-title="openTitle">Open…</button>
   </header>
   <div id="app"></div>
   <script src="viewer.js"></script>

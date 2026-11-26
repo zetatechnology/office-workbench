@@ -1,12 +1,13 @@
 // Viewer tab: reads the file named by ?id=, then loads the matching view (the same bundles as the
-// VS Code webviews) with a stand-in for `acquireVsCodeApi` that talks to an in-page host. The page
-// does what VS Code does around the views: undo/redo and save keys, saving, and noticing when the
-// file changes on disk.
+// VS Code webviews) with a stand-in for `acquireVsCodeApi` that talks to the document host, which
+// runs in a worker. The page does what VS Code does around the views: undo/redo and save keys,
+// saving, and noticing when the file changes on disk.
 import { EncodingError, MAX_FILE_BYTES, type HostMessage, type WebviewMessage } from '@office-workbench/core';
 import { formatOf, pickFiles, saveTypes, viewOf, type FileFormat } from '../common/files';
-import { describeSkipped, enableFileDrop, openFiles, toast } from '../common/open';
+import { localize, t } from '../common/i18n';
+import { answerForOpenFile, describeSkipped, enableFileDrop, openFiles, toast } from '../common/open';
 import { getFile, updateFile, type StoredFile } from '../common/store';
-import { DocumentHost } from './session';
+import { RemoteHost } from './remote-host';
 import './viewer.css';
 
 const app = document.getElementById('app')!;
@@ -21,7 +22,7 @@ const saveAsButton = document.getElementById('save-as-button') as HTMLButtonElem
 const id = new URLSearchParams(location.search).get('id') ?? '';
 
 let record: StoredFile | undefined;
-let host: DocumentHost | undefined;
+let host: RemoteHost | undefined;
 /** `lastModified` of the file as last read or written here, to notice changes by other programs. */
 let knownModified: number | undefined;
 let saving = false;
@@ -75,11 +76,11 @@ function updateHeader(): void {
   redoButton.disabled = !host?.canRedo;
   saveButton.disabled = !dirty;
   if (host && !host.editable) {
-    badge.textContent = 'Read-only';
-    badge.title = 'PDF files are shown read-only.';
+    badge.textContent = t('readOnly');
+    badge.title = t('readOnlyTitle');
   } else if (host && !record.handle) {
-    badge.textContent = 'Copy';
-    badge.title = 'Opened without access to the original file: saving asks where to save.';
+    badge.textContent = t('copy');
+    badge.title = t('copyTitle');
   }
   badge.hidden = !host || (host.editable && !!record.handle);
 }
@@ -108,10 +109,10 @@ async function writeTo(handle: FileSystemFileHandle, data: Uint8Array): Promise<
 }
 
 function describeSaveError(e: unknown, name: string): string {
-  if (e instanceof EncodingError) return `${e.message} Remove that character to save the file.`;
+  if (e instanceof EncodingError) return t('encodingError', e.message);
   const err = e as Error;
-  if (err.name === 'NotFoundError') return `${name} was moved or deleted. Use "Save as" to save it somewhere else.`;
-  return `Could not save ${name}: ${err.message} If the file is open in another program (such as Excel), close it there or use "Save as".`;
+  if (err.name === 'NotFoundError') return t('saveMovedOrDeleted', name);
+  return t('saveFailed', name, err.message);
 }
 
 /** Writes the current contents to the open file (Ctrl+S). Without a handle, asks where to save. */
@@ -123,7 +124,7 @@ async function save(): Promise<void> {
   // Asked right away, while the key press or click still counts as a user gesture.
   const permission = await handle.queryPermission({ mode: 'readwrite' });
   if (permission !== 'granted' && (await handle.requestPermission({ mode: 'readwrite' })) !== 'granted') {
-    toast(`Saving needs permission to change ${name}.`, 'error');
+    toast(t('needWrite', name), 'error');
     return;
   }
   saving = true;
@@ -133,13 +134,13 @@ async function save(): Promise<void> {
       if (!host!.dirty) return;
       const onDisk = await handle.getFile();
       if (knownModified !== undefined && onDisk.lastModified !== knownModified) {
-        const overwrite = confirm(`${name} was changed by another program after it was opened here.\n\nOverwrite it with your changes?`);
+        const overwrite = confirm(t('changedConfirm', name));
         if (!overwrite) return;
       }
       await writeTo(handle, await host!.contents());
       knownModified = (await handle.getFile()).lastModified;
-      host!.markSaved();
-      toast(`Saved ${name}`);
+      await host!.markSaved();
+      toast(t('saved', name));
     });
   } catch (e) {
     toast(describeSaveError(e, name), 'error');
@@ -170,10 +171,10 @@ async function saveAs(): Promise<void> {
     await enqueue(async () => {
       await writeTo(handle, await host!.contents());
       knownModified = (await handle.getFile()).lastModified;
-      host!.markSaved();
+      await host!.markSaved();
       record = { ...record!, name: handle.name, handle, file: undefined, opened: Date.now() };
       await updateFile(record);
-      toast(`Saved as ${handle.name}`);
+      toast(t('savedAs', handle.name));
     });
   } catch (e) {
     toast(describeSaveError(e, handle.name), 'error');
@@ -216,14 +217,14 @@ function checkDisk(): void {
     const file = await handle.getFile().catch(() => undefined);
     if (!file || file.lastModified === knownModified) return;
     if (host!.dirty) {
-      if (warnedModified !== file.lastModified) toast(`${record!.name} was changed by another program. Saving will ask before overwriting it.`);
+      if (warnedModified !== file.lastModified) toast(t('changedWarning', record!.name));
       warnedModified = file.lastModified;
       return;
     }
     const data = new Uint8Array(await file.arrayBuffer());
     knownModified = file.lastModified;
     deliver(await host!.reset(data));
-    toast(`${record!.name} was changed by another program and has been reloaded.`);
+    toast(t('reloaded', record!.name));
   });
 }
 
@@ -237,13 +238,13 @@ function readFile(stored: StoredFile): Promise<File> {
     if (state === 'granted') return handle.getFile();
     // requestPermission needs a user gesture (e.g. after the tab was reloaded or restored).
     return new Promise<File>((resolve, reject) => {
-      const allow = button(`Open ${stored.name}`, () => {
+      const allow = button(t('openNamed', stored.name), () => {
         handle.requestPermission({ mode: 'read' }).then((result) => {
           if (result === 'granted') resolve(handle.getFile());
-          else showStatus('Access to the file was not allowed.', 'error', [allow]);
+          else showStatus(t('accessDenied'), 'error', [allow]);
         }, reject);
       });
-      showStatus('Allow Office Workbench to read this file again.', 'loading', [allow]);
+      showStatus(t('allowAgain'), 'loading', [allow]);
     });
   });
 }
@@ -289,29 +290,36 @@ function loadView(view: string): void {
 async function start(): Promise<void> {
   record = id ? await getFile(id) : undefined;
   if (!record) {
-    showStatus('This file is no longer available here. Open it again.', 'error', [button('Open…', () => void openInNewTabs())]);
+    showStatus(t('notAvailable'), 'error', [button(t('open'), () => void openInNewTabs())]);
     return;
   }
   const name = record.name;
   updateHeader();
   const format = formatOf(name) as FileFormat;
-  showStatus(`Opening ${name}…`);
+  showStatus(t('opening', name));
 
   let data: Uint8Array;
   try {
     const file = await readFile(record);
-    if (file.size > MAX_FILE_BYTES) throw new Error(`The file is too large to open (${Math.round(file.size / 1024 / 1024)} MB).`);
+    if (file.size > MAX_FILE_BYTES) throw new Error(t('tooLarge', Math.round(file.size / 1024 / 1024)));
     data = new Uint8Array(await file.arrayBuffer());
     knownModified = record.handle ? file.lastModified : undefined;
   } catch (e) {
     const err = e as Error;
-    const text = err.name === 'NotFoundError' ? `${name} was moved or deleted.` : `Could not read ${name}.\n${err.message}`;
-    showStatus(text, 'error', [button('Open…', () => void openInNewTabs(), true)]);
+    const text = err.name === 'NotFoundError' ? t('movedOrDeleted', name) : t('couldNotRead', name, err.message);
+    showStatus(text, 'error', [button(t('open'), () => void openInNewTabs(), true)]);
     return;
   }
 
-  host = new DocumentHost(format, name, data);
+  // Parsing, edits and saving run in a worker: large workbooks take seconds and would freeze the page.
+  host = new RemoteHost('viewer-worker.js', format);
   host.onDidChange = updateHeader;
+  try {
+    await host.init(format, name, data);
+  } catch (e) {
+    showStatus(t('couldNotRead', name, (e as Error).message), 'error');
+    return;
+  }
   editActions.hidden = !host.editable;
   updateHeader();
   installHostBridge();
@@ -326,12 +334,15 @@ redoButton.addEventListener('click', redo);
 saveButton.addEventListener('click', () => void save());
 saveAsButton.addEventListener('click', () => void saveAs());
 
-enableFileDrop((files, skipped) => {
+enableFileDrop((files, folders) => {
   void openFiles(files).then((unsupported) => {
-    const names = [...unsupported, ...skipped.map((name) => `${name} (folder)`)];
+    const names = [...unsupported, ...folders];
     if (names.length) toast(describeSkipped(names), 'error');
   });
-}, 'Drop to open in a new tab');
+}, t('dropToOpenInNewTab'));
+
+// Opening this file again elsewhere (launcher, recent list, a drop) switches to this tab.
+answerForOpenFile(() => record?.id);
 
 // Runs after the views' own handlers, which keep these keys while text is being typed
 // (guardUndoKeys / commitOnSave), as VS Code's keybindings do.
@@ -363,4 +374,5 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') checkDisk();
 });
 
+localize();
 void start().catch((e: Error) => showStatus(e.message, 'error'));

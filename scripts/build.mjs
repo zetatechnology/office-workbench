@@ -58,6 +58,7 @@ const configs = [
       background: path.join(chromeDir, 'src/background.ts'),
       launcher: path.join(chromeDir, 'src/launcher/main.ts'),
       viewer: path.join(chromeDir, 'src/viewer/main.ts'),
+      'viewer-worker': path.join(chromeDir, 'src/viewer/worker.ts'),
     },
     outdir: chromeOutDir,
     bundle: true,
@@ -104,15 +105,14 @@ if (!watch) {
   await cp(path.join(root, 'LICENSE'), path.join(chromeOutDir, 'LICENSE'));
 }
 
-/** Pages, icon and manifest of the Chrome extension; its version follows the VS Code extension's. */
+/** Manifest, translated names, icons and pages of the Chrome extension. */
 async function copyChromeStatic() {
   await mkdir(chromeOutDir, { recursive: true });
   await cp(path.join(chromeDir, 'static'), chromeOutDir, { recursive: true });
-  await cp(path.join(root, 'packages/vscode-extension/images/icon.png'), path.join(chromeOutDir, 'icon.png'));
-  const { version } = JSON.parse(await readFile(path.join(root, 'packages/vscode-extension/package.json'), 'utf8'));
-  const manifest = JSON.parse(await readFile(path.join(chromeDir, 'manifest.json'), 'utf8'));
-  manifest.version = version;
-  await writeFile(path.join(chromeOutDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+  for (const dir of ['_locales', 'icons']) {
+    await cp(path.join(chromeDir, dir), path.join(chromeOutDir, dir), { recursive: true });
+  }
+  await cp(path.join(chromeDir, 'manifest.json'), path.join(chromeOutDir, 'manifest.json'));
 }
 
 // The license texts of the npm packages bundled into dist, for ThirdPartyNotices.txt.

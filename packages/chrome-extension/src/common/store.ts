@@ -37,8 +37,30 @@ async function transact<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore)
   }
 }
 
+/** Recent files with a handle beyond this many are forgotten. */
+const MAX_RECENT = 30;
+
+function allFiles(): Promise<StoredFile[]> {
+  return transact('readonly', (store) => store.getAll() as IDBRequest<StoredFile[]>);
+}
+
+/** The stored record of the same file on disk, if any. */
+async function findSameFile(handle: FileSystemFileHandle): Promise<StoredFile | undefined> {
+  for (const record of await allFiles()) {
+    if (record.handle && (await record.handle.isSameEntry(handle).catch(() => false))) return record;
+  }
+  return undefined;
+}
+
+/**
+ * Stores a file to open and returns its id. A file already stored (the same file on disk) keeps
+ * its id, so its open tab can be found and the recent list has no duplicates.
+ */
 export async function putFile(source: FileSource): Promise<string> {
-  const record: StoredFile = { ...source, id: crypto.randomUUID(), opened: Date.now() };
+  const existing = source.handle && (await findSameFile(source.handle));
+  const record: StoredFile = existing
+    ? { ...existing, name: source.name, handle: source.handle, opened: Date.now() }
+    : { ...source, id: crypto.randomUUID(), opened: Date.now() };
   await transact('readwrite', (store) => store.put(record));
   return record.id;
 }
@@ -52,9 +74,19 @@ export function getFile(id: string): Promise<StoredFile | undefined> {
   return transact('readonly', (store) => store.get(id) as IDBRequest<StoredFile | undefined>);
 }
 
-/** Removes old file copies (records with a handle are small and stay). */
+/** Files opened before that can be opened again (those with a handle), most recent first. */
+export async function recentFiles(): Promise<StoredFile[]> {
+  return (await allFiles()).filter((record) => record.handle).sort((a, b) => b.opened - a.opened);
+}
+
+export async function removeFile(id: string): Promise<void> {
+  await transact('readwrite', (store) => store.delete(id));
+}
+
+/** Removes old file copies and all but the most recent files with a handle. */
 export async function pruneFiles(): Promise<void> {
-  const all = await transact('readonly', (store) => store.getAll() as IDBRequest<StoredFile[]>);
-  const stale = all.filter((record) => !record.handle && Date.now() - record.opened > SNAPSHOT_TTL);
-  for (const record of stale) await transact('readwrite', (store) => store.delete(record.id));
+  const all = await allFiles();
+  const staleCopies = all.filter((record) => !record.handle && Date.now() - record.opened > SNAPSHOT_TTL);
+  const oldRecent = (await recentFiles()).slice(MAX_RECENT);
+  for (const record of [...staleCopies, ...oldRecent]) await removeFile(record.id);
 }

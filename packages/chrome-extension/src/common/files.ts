@@ -1,5 +1,6 @@
 // Supported file types, and getting files from the picker or a drop.
 import type { ViewerKind } from '@office-workbench/core';
+import { t, type MessageKey } from './i18n';
 
 /** The view that shows each extension (CSV/TSV use the workbook grid). */
 const VIEWS: Record<string, ViewerKind> = {
@@ -26,6 +27,11 @@ export function formatOf(name: string): FileFormat | undefined {
   return view;
 }
 
+/** PDF files are view-only; the other formats can be edited and saved. */
+export function isEditable(format: FileFormat): boolean {
+  return format !== 'pdf';
+}
+
 export const SUPPORTED_EXTENSIONS = Object.keys(VIEWS).map((ext) => `.${ext}`);
 
 /** A file to open: a handle when the browser gives one (needed to save back), else a snapshot. */
@@ -43,16 +49,16 @@ const MIME_TYPES: Record<FileFormat, Record<string, string[]>> = {
   csv: { 'text/csv': ['.csv'], 'text/tab-separated-values': ['.tsv', '.tab'] },
 };
 
-const FORMAT_NAMES: Record<FileFormat, string> = {
-  docx: 'Word document',
-  xlsx: 'Excel workbook',
-  pptx: 'PowerPoint presentation',
-  pdf: 'PDF document',
-  csv: 'CSV / TSV file',
+const FORMAT_NAMES: Record<FileFormat, MessageKey> = {
+  docx: 'formatDocx',
+  xlsx: 'formatXlsx',
+  pptx: 'formatPptx',
+  pdf: 'formatPdf',
+  csv: 'formatCsv',
 };
 
-const PICKER_TYPES = [
-  { description: 'Office documents', accept: Object.assign({}, ...Object.values(MIME_TYPES)) as Record<string, string[]> },
+const pickerTypes = () => [
+  { description: t('pickerDescription'), accept: Object.assign({}, ...Object.values(MIME_TYPES)) as Record<string, string[]> },
 ];
 
 /**
@@ -63,14 +69,14 @@ export function saveTypes(name: string): { description: string; accept: Record<s
   const format = formatOf(name);
   if (!format) return [];
   const [mime] = Object.keys(MIME_TYPES[format]);
-  return [{ description: FORMAT_NAMES[format], accept: { [mime]: [`.${extensionOf(name)}`] } }];
+  return [{ description: t(FORMAT_NAMES[format]), accept: { [mime]: [`.${extensionOf(name)}`] } }];
 }
 
 /** Asks for files with the system picker; resolves empty when cancelled. */
 export async function pickFiles(): Promise<FileSource[]> {
   if (!window.showOpenFilePicker) return pickWithInput();
   try {
-    const handles = await window.showOpenFilePicker({ multiple: true, id: 'office-workbench', types: PICKER_TYPES });
+    const handles = await window.showOpenFilePicker({ multiple: true, id: 'office-workbench', types: pickerTypes() });
     return handles.map((handle) => ({ name: handle.name, handle }));
   } catch (e) {
     if ((e as Error).name === 'AbortError') return [];

@@ -7,3 +7,4 @@ coverage/
 ~$*
 packages/vscode-extension/LICENSE
 packages/vscode-extension/ThirdPartyNotices.txt
+packages/chrome-extension/*.zip

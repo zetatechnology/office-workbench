@@ -6,10 +6,22 @@ declare namespace chrome {
     const onClicked: { addListener(callback: () => void): void };
   }
   namespace tabs {
-    function create(properties: { url: string; active?: boolean; index?: number; openerTabId?: number }): Promise<unknown>;
+    interface Tab {
+      id?: number;
+      windowId: number;
+    }
+    function create(properties: { url: string; active?: boolean; index?: number; openerTabId?: number }): Promise<Tab>;
+    function getCurrent(): Promise<Tab | undefined>;
+    function update(tabId: number, properties: { active?: boolean }): Promise<Tab | undefined>;
+  }
+  namespace windows {
+    function update(windowId: number, properties: { focused?: boolean }): Promise<unknown>;
   }
   namespace runtime {
     function getURL(path: string): string;
+  }
+  namespace i18n {
+    function getUILanguage(): string;
   }
 }
 
