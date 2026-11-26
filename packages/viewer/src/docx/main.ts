@@ -137,6 +137,8 @@ function setEditing(value: boolean): void {
   patchState<State>({ editing });
   editToggle.classList.toggle('active', editing);
   outline.element.hidden = !editing;
+  // The boxes were sized while hidden (at height 0) if the document loaded with the panel closed.
+  if (editing) outline.refit();
 }
 
 async function render(data: Uint8Array): Promise<void> {
