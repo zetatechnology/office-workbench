@@ -19,7 +19,14 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run package
+      - run: npm run package:chrome
+      # Loads the built Chrome extension into Chrome for Testing (downloaded by puppeteer on npm ci).
+      - run: npm run test:e2e
       - uses: actions/upload-artifact@v4
         with:
           name: vsix
           path: packages/vscode-extension/*.vsix
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chrome-extension
+          path: packages/chrome-extension/*.zip

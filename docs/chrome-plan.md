@@ -40,9 +40,17 @@ VS Code 版と同じ core / webview を使い、Chrome 拡張機能として Wor
 ```
 
 - **ファイルの受け渡し**: `FileSystemFileHandle` は URL に載せられないため、IndexedDB（構造化複製できる）に保存して `?id=` で渡す。タブの再読み込みやタブ復元でも同じファイルを開き直せる（読み取り権限が切れていれば「再度開く」ボタンでユーザー操作から `requestPermission`）
-- **ホストとビューのつなぎ**: 拡張機能ページはインラインスクリプト不可のため、`host.js` を viewer バンドルの前に読み込み、`acquireVsCodeApi` を定義する。メッセージは dev-preview と同じく順番を保つキューで処理し、返信は `message` イベントとして配る
-- **処理スレッド**: 最初はページのメインスレッドで core を動かす。大きなファイルで UI が固まる場合は、メッセージがすでに直列化可能なので Worker に移す
-- **同じファイルを複数タブで開いた場合**: 当面は別々のセッションとして扱い、保存時の変更検知（後述）で上書き事故を防ぐ。必要なら `isSameEntry()` で既存タブにフォーカスする
+- **ホストとビューのつなぎ**: 拡張機能ページはインラインスクリプト不可のため、`viewer.js` が `acquireVsCodeApi` を定義してからビューのバンドルを読み込む。メッセージは dev-preview と同じく順番を保つキューで処理し、返信は `message` イベントとして配る
+- **処理スレッド**: core（DocumentHost）は Worker（`viewer-worker.js`）で動かす。ページ側の `RemoteHost` が同じ操作を Worker に送り、未保存・Undo / Redo の状態を返信ごとに受け取る。C3 で計測した結果（Node、core のみ）:
+
+  | ファイル | 最初のシートの表示 | 1 セル編集 | 保存 |
+  |---|---|---|---|
+  | CSV 10 万行 × 10 列（10 MB） | 0.04 秒 | 0.01 秒未満 | 0.01 秒 |
+  | xlsx 2 万行 × 10 列 | 2.0 秒 | 0.2 秒 | 0.5 秒 |
+  | xlsx 10 万行 × 10 列（シート XML 45 MB） | 11.6 秒 | 1.2 秒 | 3.7 秒 |
+
+  VS Code では別プロセス（拡張ホスト）で動くが、Chrome でメインスレッドに置くとこの間ページが固まるため Worker に移した（xlsx の読み込み自体の高速化は core 側の今後の課題）
+- **同じファイルを複数タブで開いた場合**: ファイルを記録するときに `isSameEntry()` で同じファイルの記録を再利用し（id が同じになる）、BroadcastChannel でその id を表示中のタブを探して前面に出す。見つからなければ新しいタブで開く
 
 ### パッケージ構成
 
@@ -52,13 +60,16 @@ packages/
   viewer/             表示・編集の画面（共通。旧 webview。pdf の worker 読み込みを差し替え可能にする小改修）
   vscode-extension/   VS Code 拡張（旧 extension）
   chrome-extension/   Chrome 拡張（新規）
-    manifest.json       version はビルド時に入れる
+    manifest.json       Chrome 版独自の version（タグ chrome-v<version>）
+    _locales/           拡張機能名・説明（en / ja）
+    icons/              16 / 32 / 48 / 128 px（npm run chrome-icons で生成）
     static/             launcher.html / viewer.html
     src/background.ts   service worker
-    src/common/         ファイル種別・IndexedDB・タブで開く処理・テーマ（--vscode-* 変数のライト / ダーク）
-    src/launcher/       ランチャー画面
-    src/viewer/         ビューア（in-page のホスト。セッション・今後は保存・キー操作）
-    test/
+    src/common/         ファイル種別・IndexedDB・タブで開く処理・UI 文言（en / ja）・テーマ（--vscode-* 変数のライト / ダーク）
+    src/launcher/       ランチャー画面（最近使ったファイル）
+    src/viewer/         ビューア（保存・キー操作・変更検知）、DocumentHost（session.ts）とそれを動かす Worker
+    test/               単体テスト（DocumentHost など）
+    e2e/                Puppeteer で拡張機能を読み込む E2E テスト
 ```
 
 ビューアのバンドルは各拡張機能の `dist/webview/` に出力する（VS Code の webview 用 HTML と Chrome の viewer.html が参照する場所）。
@@ -77,11 +88,11 @@ packages/
 
 ## 5. 画面
 
-- **ランチャー**: ドロップゾーン、「ファイルを開く」ボタン、最近使ったファイル（最大 20 件程度、削除可能）
+- **ランチャー**: ドロップゾーン（クリックでファイル選択）、最近使ったファイル（最大 30 件、削除可能）
 - **ビューア**: 既存 webview の上に細いヘッダー（ファイル名、未保存の印、保存ボタン、名前を付けて保存）。ページ全体がドロップ先
 - **テーマ**: 既存 CSS は `--vscode-*` 変数に依存しているので、`theme.css` でライト / ダークを `prefers-color-scheme` で定義する（値は dev-preview の `THEMES` を流用し、dev-preview もこの CSS を使うようにして二重管理を避ける）
 - **キー操作**: VS Code が担っていた Ctrl+Z / Ctrl+Y / Ctrl+S を ChromeHost が受け持つ（dev-preview と同じく、入力中のセルエディタでは奪わない）
-- **UI 言語**: 当面は既存 UI と同じ（英語）。ランチャーなど新規部分も英語で作り、必要になれば `_locales` で日本語化
+- **UI 言語**: Chrome 版独自の部分（ランチャー、ヘッダー、メッセージ）はブラウザの言語に従って英語 / 日本語（`src/common/i18n.ts`）。拡張機能名・説明は `_locales`。VS Code 版と共通のビューア部分は英語のまま
 
 ## 6. Manifest V3 と CSP
 
@@ -94,9 +105,10 @@ packages/
 ## 7. ビルド・テスト・配布
 
 - `scripts/build.mjs` に Chrome 用の出力（`packages/chrome-extension/dist`）を追加。webview バンドルは共通、`manifest.json`・アイコン・`pdfjs/`・`ThirdPartyNotices.txt`・`LICENSE` をコピー
-- `npm run package:chrome` で Web Store 用の zip を作る。`manifest.json` の `version` はルートのバージョンと合わせる
+- `npm run package:chrome` で Web Store 用の zip を作る（ソースマップは除く）。`manifest.json` の `version` は Chrome 版独自で、リリースは `chrome-v<version>` タグ（`release-chrome.yml`）。提出の手順と掲載情報は [chrome-web-store.md](chrome-web-store.md)
 - テスト: core は既存の Vitest。ChromeHost のセッション管理（Undo / Redo・未保存カウント・保存の順序）は DOM・Chrome API から切り離して Vitest で検証
-- 動作確認: `chrome://extensions` →「パッケージ化されていない拡張機能を読み込む」で `packages/chrome-extension/dist`。必要になれば Puppeteer で E2E
+- 動作確認: `chrome://extensions` →「パッケージ化されていない拡張機能を読み込む」で `packages/chrome-extension/dist`
+- E2E: `npm run test:e2e`。Puppeteer が Chrome for Testing に拡張機能を読み込み、ランチャー・ドロップ・PDF（拡張機能の CSP 下）・Excel の編集と保存・変更検知・最近使ったファイルとタブの切り替え・日本語 UI を確認する。ファイル選択画面は自動化できないため、OPFS のファイルハンドルを選んだファイルの代わりに使う。CI でも実行
 
 ## 8. マイルストーン
 
@@ -104,10 +116,11 @@ packages/
 |---|---|
 | C1 閲覧（済） | パッケージ追加、ビルド、ランチャー（ファイル選択・D&D）、ビューア（全形式の表示）、テーマ、pdf.js の worker 対応 |
 | C2 編集・保存（済） | ChromeHost のセッション・Undo / Redo、上書き保存・名前を付けて保存、未保存表示と警告、変更検知 |
-| C3 仕上げ | 最近使ったファイル、タブ再読み込み時の復元、大きなファイルの Worker 化（必要なら）、アイコン、Web Store 用の zip と説明文 |
+| C3 仕上げ（済） | 最近使ったファイル、同じファイルのタブへの切り替え、大きなファイルの Worker 化、英語 / 日本語、アイコン、Chrome 版独自のバージョン、Web Store 用の zip・説明文・プライバシーポリシー、E2E テスト、リリースのワークフロー |
+| 公開 | `main` へのマージ（公開リポジトリに出る）、Chrome Web Store・Edge アドオンへの初回提出（手作業）、以後はタグでリリース |
 
 ## 9. 決めておきたい論点
 
-- 拡張機能の名前と配布方法（Chrome Web Store 公開 / 社内配布 / 非公開）。公開する場合はプライバシーポリシー（ファイルを外部に送らない旨）が必要
-- Edge アドオンにも出すか（同じ zip でほぼ出せる）
-- 同じファイルを複数タブで開いたとき、既存タブに切り替えるか
+- 配布方法（Chrome Web Store 公開 / 限定公開 / 社内配布）と、Edge アドオンにも出すか（同じ zip で出せる）
+- 16 / 32 px アイコンを小さいサイズ向けにデザインし直すか（現在は 256 px からの縮小）
+- 公開後の候補: Web 上の Office ファイルをダウンロードせずに開く、Markdown 表示・2 ファイル比較、Markdown の PDF 書き出し、既定のプログラム（PWA 版）

@@ -107,8 +107,9 @@ Copilot のエージェントモードなど、VS Code のチャットから使�
 
 ```bash
 npm install
-npm run build        # 拡張とWebviewをバンドル（packages/vscode-extension/dist）
-npm test             # core のテスト（Vitest）
+npm run build        # VS Code 拡張・Chrome 拡張とビューアをバンドル（packages/vscode-extension/dist, packages/chrome-extension/dist）
+npm test             # 単体テスト（Vitest）
+npm run test:e2e     # Chrome 拡張の E2E テスト（ビルド後。Puppeteer が Chrome for Testing に拡張機能を読み込む）
 npm run lint
 npm run typecheck
 ```
@@ -117,9 +118,10 @@ npm run typecheck
 - **ブラウザで Webview を確認**: `npm run build && npm run preview` → http://localhost:5178/ （`-- --dir <フォルダ>` で任意のファイルを表示）。Excel / CSV / Word / PowerPoint は編集でき、Ctrl+Z / Ctrl+Y で元に戻す・やり直し、Ctrl+S で一時フォルダ（`%TEMP%/office-workbench-preview`）へ保存します（元ファイルは変更しません）
 - **編集結果を Office で確認**: `npm run edited-samples` で fixture に各種編集をしたファイルを `%TEMP%/office-workbench-edited` に作り、`npm run check-office`（Windows + Office）で Word / PowerPoint で修復なしに開けるかと内容を確認します（`-Dir <フォルダ>` で任意のファイルも可）
 - **VSIX 作成**: `npm run package`（`packages/vscode-extension/office-workbench-<version>.vsix`。同梱した npm パッケージのライセンス文を `ThirdPartyNotices.txt` に自動で集め、ルートの `LICENSE` をコピーする）
-- **Chrome 拡張機能（開発中）**: `npm run build` で `packages/chrome-extension/dist` にも出力されます。`chrome://extensions` でデベロッパーモードをオンにし、「パッケージ化されていない拡張機能を読み込む」で `packages/chrome-extension/dist` を選びます。ツールバーのアイコンでランチャーが開き、ファイル選択またはドラッグ＆ドロップで開き、Word / Excel / PowerPoint / CSV は VS Code 版と同じく編集できます（Ctrl+Z / Ctrl+Y、Ctrl+S で元のファイルに上書き、Ctrl+Shift+S で名前を付けて保存。PDF は閲覧のみ）。方針は [docs/chrome-plan.md](docs/chrome-plan.md)
-- **リポジトリ**: 開発は private の `hiroyakubo/office-workbench`、公開は `zetatechnology/office-workbench`。開発用の `main` と `v*` タグは GitHub Actions（`mirror.yml`、シークレット `PUBLIC_REPO_DEPLOY_KEY` の deploy key）で公開用へ自動で push される（force-push はしないので、公開用に直接コミットしないこと）
-- **リリース**: `packages/vscode-extension/package.json` の `version` と `CHANGELOG.md` を更新して `main` にマージし、開発用に `v<version>` タグを push する。公開用に転送されたタグで `release.yml` が動き、VSIX を GitHub Release に添付する。公開用のシークレット `VSCE_PAT`（Visual Studio Marketplace）・`OVSX_PAT`（Open VSX）があればそれぞれに公開し、なければ VSIX を Marketplace の管理ページから手でアップロードする。Marketplace 向けの説明は `packages/vscode-extension/README.md`
+- **Chrome 拡張機能**: `npm run build` で `packages/chrome-extension/dist` にも出力されます。`chrome://extensions` でデベロッパーモードをオンにし、「パッケージ化されていない拡張機能を読み込む」で `packages/chrome-extension/dist` を選びます。ツールバーのアイコンでランチャーが開き、ファイル選択・ドラッグ＆ドロップ・最近使ったファイルから開きます。Word / Excel / PowerPoint / CSV は VS Code 版と同じく編集でき（Ctrl+Z / Ctrl+Y、Ctrl+S で元のファイルに上書き、Ctrl+Shift+S で名前を付けて保存）、PDF は閲覧のみ。UI は英語と日本語（ブラウザの言語に従う。ビューア部分は VS Code 版と同じ英語）。ストア用 zip は `npm run package:chrome`（`packages/chrome-extension/office-workbench-chrome-<version>.zip`）、アイコンの各サイズは `npm run chrome-icons`（Windows）で `images/icon.png` から再生成。方針は [docs/chrome-plan.md](docs/chrome-plan.md)
+- **リポジトリ**: 開発は private の `hiroyakubo/office-workbench`、公開は `zetatechnology/office-workbench`。開発用の `main` と `v*`・`chrome-v*` タグは GitHub Actions（`mirror.yml`、シークレット `PUBLIC_REPO_DEPLOY_KEY` の deploy key）で公開用へ自動で push される（force-push はしないので、公開用に直接コミットしないこと）
+- **リリース（VS Code 拡張）**: `packages/vscode-extension/package.json` の `version` と `CHANGELOG.md` を更新して `main` にマージし、開発用に `v<version>` タグを push する。公開用に転送されたタグで `release.yml` が動き、VSIX を GitHub Release に添付する。公開用のシークレット `VSCE_PAT`（Visual Studio Marketplace）・`OVSX_PAT`（Open VSX）があればそれぞれに公開し、なければ VSIX を Marketplace の管理ページから手でアップロードする。Marketplace 向けの説明は `packages/vscode-extension/README.md`
+- **リリース（Chrome 拡張）**: `packages/chrome-extension/manifest.json` の `version` と `packages/chrome-extension/CHANGELOG.md` を更新して `main` にマージし、開発用に `chrome-v<version>` タグを push する。公開用に転送されたタグで `release-chrome.yml` が動き、zip を GitHub Release に添付する。公開用のシークレット `CWS_EXTENSION_ID`・`CWS_CLIENT_ID`・`CWS_CLIENT_SECRET`・`CWS_REFRESH_TOKEN`・`CWS_PUBLISHER_ID` があれば Chrome Web Store にアップロードして公開申請する（初回は手で提出）。提出の手順と掲載情報は [docs/chrome-web-store.md](docs/chrome-web-store.md)、プライバシーポリシーは `packages/chrome-extension/PRIVACY.md`
 - **テスト用ファイルの再生成**: `npm run fixtures`（Windows + Microsoft Office が必要。`sample.pdf` は Word から書き出し。生成物はコミット済み）
 
 他の PDF 拡張機能と併用している場合、VS Code がどちらで開くかを尋ねます。右クリックの「Reopen Editor With...」で切り替えられます。
@@ -128,10 +130,11 @@ npm run typecheck
 
 ```
 packages/
-  core/       OOXML 読み書き（xlsx・docx・pptx の編集と保存）、CSV / TSV の読み書きと文字コード、数値書式、Webview とのメッセージ定義。VS Code 非依存
-  extension/  VS Code 拡張本体（Office・CSV は CustomEditorProvider、PDF は CustomReadonlyEditorProvider、Markdown の PDF 書き出し）
-  webview/    Webview UI（Word / Excel / PowerPoint / PDF ビューア）
-scripts/      ビルド、プレビュー用サーバー、フィクスチャ生成
+  core/              OOXML 読み書き（xlsx・docx・pptx の編集と保存）、CSV / TSV の読み書きと文字コード、数値書式、ビューアとのメッセージ定義。VS Code 非依存
+  viewer/            ビューア UI（Word / Excel / PowerPoint / PDF）。VS Code の Webview と Chrome 拡張で共通
+  vscode-extension/  VS Code 拡張本体（Office・CSV は CustomEditorProvider、PDF は CustomReadonlyEditorProvider、Markdown の PDF 書き出し）
+  chrome-extension/  Chrome 拡張（ランチャー、ビューアのタブ、ドキュメント処理の Worker、E2E テスト）
+scripts/             ビルド、プレビュー用サーバー、フィクスチャ生成、Chrome 用 zip・アイコン
 test-fixtures/ Office で作成したサンプルファイル（CSV は Excel から Shift_JIS / UTF-8 / UTF-16 で書き出したもの）
 ```
 
