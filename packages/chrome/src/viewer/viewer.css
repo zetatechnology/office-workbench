@@ -1,0 +1,97 @@
+@import '../common/page.css';
+
+/* The view's own stylesheet (base.css) loads after this one and sizes #app to the whole page;
+   these selectors are more specific so the header keeps its place. */
+html,
+body.ow-viewer {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--vscode-editor-background);
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+}
+
+body.ow-viewer {
+  display: flex;
+  flex-direction: column;
+}
+
+body.ow-viewer > #app {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+
+.ow-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 2px 8px 2px 12px;
+  border-bottom: 1px solid var(--vscode-panel-border);
+  background: var(--vscode-editor-background);
+  user-select: none;
+}
+
+.ow-file-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ow-badge {
+  padding: 0 6px;
+  border: 1px solid var(--vscode-input-border);
+  border-radius: 8px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 11px;
+}
+
+.ow-badge[hidden] {
+  display: none;
+}
+
+.ow-spacer {
+  flex: 1;
+}
+
+.ow-header-button {
+  padding: 2px 10px;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ow-header-button:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+
+/* Shown in #app before the view loads (the view's own styles are not there yet). */
+.ow-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  height: 100%;
+  padding: 16px;
+  color: var(--vscode-descriptionForeground);
+  text-align: center;
+  white-space: pre-line;
+}
+
+.ow-status[data-kind='error'] {
+  color: var(--vscode-errorForeground);
+}
+
+.ow-status-actions {
+  display: flex;
+  gap: 8px;
+}

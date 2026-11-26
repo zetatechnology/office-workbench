@@ -1,0 +1,10 @@
+{
+  "name": "@office-workbench/chrome",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@office-workbench/core": "*",
+    "@office-workbench/webview": "*"
+  }
+}

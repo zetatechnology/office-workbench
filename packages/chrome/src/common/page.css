@@ -1,0 +1,75 @@
+/* Shared by the launcher and the viewer: drop overlay, toast, buttons. */
+@import './theme.css';
+
+.ow-drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--vscode-editor-background) 80%, transparent);
+  border: 3px dashed var(--vscode-focusBorder);
+  pointer-events: none;
+}
+
+.ow-drop-overlay[hidden],
+.ow-toast[hidden] {
+  display: none;
+}
+
+.ow-drop-label {
+  padding: 12px 20px;
+  border-radius: 6px;
+  background: var(--vscode-focusBorder);
+  color: #fff;
+  font-size: 16px;
+}
+
+.ow-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 1001;
+  transform: translateX(-50%);
+  max-width: min(640px, calc(100vw - 32px));
+  padding: 8px 14px;
+  border: 1px solid var(--vscode-notifications-border);
+  border-radius: 4px;
+  background: var(--vscode-notifications-background);
+  color: var(--vscode-notifications-foreground);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.ow-toast[data-kind='error'] {
+  border-color: var(--vscode-errorForeground);
+}
+
+.ow-button {
+  padding: 6px 14px;
+  border: none;
+  border-radius: 3px;
+  background: var(--ow-button-bg);
+  color: var(--ow-button-fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ow-button:hover {
+  background: var(--ow-button-hover-bg);
+}
+
+.ow-button:focus-visible {
+  outline: 2px solid var(--vscode-focusBorder);
+  outline-offset: 2px;
+}
+
+.ow-button.secondary {
+  border: 1px solid var(--vscode-input-border);
+  background: transparent;
+  color: var(--vscode-foreground);
+}
+
+.ow-button.secondary:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}

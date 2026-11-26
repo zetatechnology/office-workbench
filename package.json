@@ -5,12 +5,13 @@
   "workspaces": [
     "packages/core",
     "packages/webview",
-    "packages/extension"
+    "packages/extension",
+    "packages/chrome"
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
     "watch": "node scripts/build.mjs --watch",
-    "typecheck": "tsc -p packages/core && tsc -p packages/webview && tsc -p packages/extension",
+    "typecheck": "tsc -p packages/core && tsc -p packages/webview && tsc -p packages/extension && tsc -p packages/chrome",
     "lint": "eslint .",
     "test": "vitest run",
     "fixtures": "powershell -ExecutionPolicy Bypass -File scripts/make-fixtures.ps1",
