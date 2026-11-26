@@ -1,12 +1,15 @@
 name: CI
 
+# Runs only for pull requests from develop into main (the release PR), to save Actions minutes in
+# the private repository. Work on other branches is checked locally (lint, typecheck, test, test:e2e).
 on:
-  push:
-    branches: [main]
   pull_request:
+    branches: [main]
 
 jobs:
   build:
+    # The trigger can only filter the base branch; a skipped job uses no minutes.
+    if: github.head_ref == 'develop'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
