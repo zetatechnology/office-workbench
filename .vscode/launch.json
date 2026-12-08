@@ -8,10 +8,10 @@
       // Other installed extensions can crash the development host (exit code 134), so load only this one.
       "args": [
         "--disable-extensions",
-        "--extensionDevelopmentPath=${workspaceFolder}/packages/extension",
+        "--extensionDevelopmentPath=${workspaceFolder}/packages/vscode-extension",
         "${workspaceFolder}/test-fixtures"
       ],
-      "outFiles": ["${workspaceFolder}/packages/extension/dist/**/*.js"],
+      "outFiles": ["${workspaceFolder}/packages/vscode-extension/dist/**/*.js"],
       "preLaunchTask": "npm: build"
     }
   ]

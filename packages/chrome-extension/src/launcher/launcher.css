@@ -1,0 +1,158 @@
+@import '../common/page.css';
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--vscode-editor-background);
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-font-family);
+  font-size: 14px;
+}
+
+.launcher {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 64px 16px 32px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 28px;
+}
+
+.brand h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.drop-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 56px 16px;
+  border: 2px dashed var(--vscode-input-border);
+  border-radius: 8px;
+  background: var(--vscode-editorGroupHeader-tabsBackground);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.drop-zone:hover,
+.drop-zone:focus-visible {
+  border-color: var(--vscode-focusBorder);
+  outline: none;
+}
+
+.drop-title {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.drop-sub {
+  color: var(--vscode-focusBorder);
+}
+
+.drop-types {
+  margin-top: 8px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+}
+
+.note {
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+  text-align: center;
+}
+
+.recent {
+  margin-top: 32px;
+}
+
+.recent[hidden] {
+  display: none;
+}
+
+.recent h2 {
+  margin: 0 0 8px;
+  color: var(--vscode-descriptionForeground);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.recent-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: 6px;
+}
+
+.recent-item {
+  display: flex;
+  align-items: center;
+}
+
+.recent-item + .recent-item {
+  border-top: 1px solid var(--vscode-panel-border);
+}
+
+.recent-open {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.recent-open:hover,
+.recent-open:focus-visible {
+  background: var(--vscode-toolbar-hoverBackground);
+  outline: none;
+}
+
+.recent-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-time {
+  flex: none;
+  margin-left: auto;
+  color: var(--vscode-descriptionForeground);
+  font-size: 12px;
+}
+
+.recent-remove {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin-right: 4px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--vscode-descriptionForeground);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.recent-remove:hover,
+.recent-remove:focus-visible {
+  background: var(--vscode-toolbar-hoverBackground);
+  color: var(--vscode-foreground);
+  outline: none;
+}

@@ -4,26 +4,31 @@
   "type": "module",
   "workspaces": [
     "packages/core",
-    "packages/webview",
-    "packages/extension"
+    "packages/viewer",
+    "packages/vscode-extension",
+    "packages/chrome-extension"
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
     "watch": "node scripts/build.mjs --watch",
-    "typecheck": "tsc -p packages/core && tsc -p packages/webview && tsc -p packages/extension",
+    "typecheck": "tsc -p packages/core && tsc -p packages/viewer && tsc -p packages/vscode-extension && tsc -p packages/chrome-extension",
     "lint": "eslint .",
     "test": "vitest run",
     "fixtures": "powershell -ExecutionPolicy Bypass -File scripts/make-fixtures.ps1",
     "edited-samples": "node scripts/make-edited-samples.mjs",
     "check-office": "powershell -ExecutionPolicy Bypass -File scripts/check-office.ps1",
     "preview": "node scripts/dev-preview.mjs",
-    "package": "node scripts/build.mjs --production && cd packages/extension && vsce package --no-dependencies"
+    "package": "node scripts/build.mjs --production && cd packages/vscode-extension && vsce package --no-dependencies",
+    "package:chrome": "node scripts/build.mjs --production && node scripts/package-chrome.mjs",
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
+    "chrome-icons": "powershell -ExecutionPolicy Bypass -File scripts/make-chrome-icons.ps1"
   },
   "devDependencies": {
     "@types/node": "^22.20.5",
     "@vscode/vsce": "^4.1.0",
     "esbuild": "^0.28.2",
     "eslint": "^10.14.0",
+    "puppeteer": "^25.19.0",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.72.1",
     "vitest": "^5.0.5"

@@ -1,0 +1,11 @@
+{
+  "extName": {
+    "message": "Office Workbench"
+  },
+  "extDescription": {
+    "message": "Word・Excel・PowerPoint・CSV ファイルを Chrome で表示・編集し、PDF を表示します。ファイルはこのコンピューターから外に出ません。"
+  },
+  "actionTitle": {
+    "message": "Office Workbench を開く"
+  }
+}

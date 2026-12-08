@@ -53,6 +53,11 @@ export class Outline {
     return true;
   }
 
+  /** Sizes every box to its text; call when the outline is shown (hidden boxes measure 0). */
+  refit(): void {
+    for (const box of this.boxes.values()) fit(box);
+  }
+
   /** A new outline from the host (after an edit here or elsewhere, or an undo). */
   update(blocks: DocxBlock[]): void {
     this.latest = blocks;

@@ -1,0 +1,14 @@
+{
+  "extName": {
+    "message": "Office Workbench",
+    "description": "Extension name."
+  },
+  "extDescription": {
+    "message": "View and edit Word, Excel, PowerPoint and CSV files, and view PDFs, in Chrome. Files stay on your computer.",
+    "description": "Extension description in the Chrome Web Store and on the extensions page (132 characters at most)."
+  },
+  "actionTitle": {
+    "message": "Open Office Workbench",
+    "description": "Tooltip of the toolbar button."
+  }
+}

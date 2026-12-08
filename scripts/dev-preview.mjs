@@ -20,7 +20,7 @@ const option = (name, fallback) => {
 const fileDir = path.resolve(option('dir', path.join(root, 'test-fixtures')));
 const port = Number(option('port', process.env.PORT ?? 5178));
 const latency = Number(option('latency', 0));
-const webviewDir = path.join(root, 'packages/extension/dist/webview');
+const webviewDir = path.join(root, 'packages/vscode-extension/dist/webview');
 
 // Bundle the core package for Node so this script can use the TypeScript sources directly.
 const cacheDir = path.join(root, 'node_modules/.cache/office-workbench');
@@ -113,7 +113,7 @@ const THEMES = {
 function viewerHtml(file, kind, theme) {
   const vars = Object.entries(THEMES[theme] ?? THEMES.light).map(([k, v]) => `${k}: ${v};`).join(' ');
   const nonce = 'preview';
-  // Same policy as the extension (see packages/extension/src/html.ts), with 'self' standing in for cspSource.
+  // Same policy as the extension (see packages/vscode-extension/src/html.ts), with 'self' standing in for cspSource.
   const pdf = kind === 'pdf' ? " 'wasm-unsafe-eval'; worker-src blob:" : '';
   const csp = `default-src 'none'; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; script-src 'nonce-${nonce}'${pdf}`;
   return `<!DOCTYPE html>

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Office Workbench</title>
+  <link rel="icon" href="icons/icon-32.png">
+  <link rel="stylesheet" href="launcher.css">
+</head>
+<body>
+  <main class="launcher">
+    <header class="brand">
+      <img src="icons/icon-48.png" alt="" width="48" height="48">
+      <h1>Office Workbench</h1>
+    </header>
+    <button type="button" class="drop-zone" id="drop-zone">
+      <span class="drop-title" data-i18n="dropTitle">Drop files here</span>
+      <span class="drop-sub" data-i18n="dropSub">or click to choose files</span>
+      <span class="drop-types">Word (.docx) · Excel (.xlsx) · PowerPoint (.pptx) · PDF · CSV / TSV</span>
+    </button>
+    <p class="note" data-i18n="privacyNote">Files are read on this computer and are never uploaded.</p>
+    <section class="recent" id="recent" hidden>
+      <h2 data-i18n="recentTitle">Recent files</h2>
+      <ul class="recent-list" id="recent-list"></ul>
+    </section>
+  </main>
+  <script src="launcher.js"></script>
+</body>
+</html>

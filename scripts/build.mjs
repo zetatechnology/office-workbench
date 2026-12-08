@@ -1,18 +1,49 @@
-// Bundles the extension host code and the webview viewers with esbuild.
+// Bundles the VS Code extension, the Chrome extension and the webview viewers they share with esbuild.
 import * as esbuild from 'esbuild';
-import { cp, readdir, readFile, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const outDir = path.join(root, 'packages/extension/dist');
+const outDir = path.join(root, 'packages/vscode-extension/dist');
+const chromeDir = path.join(root, 'packages/chrome-extension');
+const chromeOutDir = path.join(chromeDir, 'dist');
 const watch = process.argv.includes('--watch');
 const production = process.argv.includes('--production');
+
+/** The viewers and the pdf.js worker, bundled into each extension's `webview` folder. */
+function webviewConfigs(dir) {
+  return [
+    {
+      entryPoints: {
+        docx: path.join(root, 'packages/viewer/src/docx/main.ts'),
+        xlsx: path.join(root, 'packages/viewer/src/xlsx/main.ts'),
+        pptx: path.join(root, 'packages/viewer/src/pptx/main.ts'),
+        pdf: path.join(root, 'packages/viewer/src/pdf/main.ts'),
+      },
+      outdir: path.join(dir, 'webview'),
+      bundle: true,
+      platform: 'browser',
+      format: 'iife',
+      target: 'es2022',
+      loader: { '.css': 'css', '.svg': 'dataurl', '.png': 'dataurl', '.gif': 'dataurl' },
+    },
+    {
+      // pdf.js worker as a classic script; VS Code loads it through a blob URL, Chrome directly.
+      entryPoints: { 'pdf.worker': path.join(root, 'node_modules/pdfjs-dist/build/pdf.worker.mjs') },
+      outdir: path.join(dir, 'webview'),
+      bundle: true,
+      platform: 'browser',
+      format: 'iife',
+      target: 'es2022',
+    },
+  ];
+}
 
 /** @type {esbuild.BuildOptions[]} */
 const configs = [
   {
-    entryPoints: [path.join(root, 'packages/extension/src/extension.ts')],
+    entryPoints: [path.join(root, 'packages/vscode-extension/src/extension.ts')],
     outfile: path.join(outDir, 'extension.js'),
     bundle: true,
     platform: 'node',
@@ -20,36 +51,33 @@ const configs = [
     target: 'node20',
     external: ['vscode'],
   },
+  ...webviewConfigs(outDir),
   {
+    // Chrome extension: service worker, launcher and viewer pages.
     entryPoints: {
-      docx: path.join(root, 'packages/webview/src/docx/main.ts'),
-      xlsx: path.join(root, 'packages/webview/src/xlsx/main.ts'),
-      pptx: path.join(root, 'packages/webview/src/pptx/main.ts'),
-      pdf: path.join(root, 'packages/webview/src/pdf/main.ts'),
+      background: path.join(chromeDir, 'src/background.ts'),
+      launcher: path.join(chromeDir, 'src/launcher/main.ts'),
+      viewer: path.join(chromeDir, 'src/viewer/main.ts'),
+      'viewer-worker': path.join(chromeDir, 'src/viewer/worker.ts'),
     },
-    outdir: path.join(outDir, 'webview'),
+    outdir: chromeOutDir,
     bundle: true,
     platform: 'browser',
     format: 'iife',
     target: 'es2022',
-    loader: { '.css': 'css', '.svg': 'dataurl', '.png': 'dataurl', '.gif': 'dataurl' },
+    loader: { '.css': 'css', '.svg': 'dataurl', '.png': 'dataurl' },
   },
-  {
-    // pdf.js worker as a classic script; the PDF viewer loads it through a blob URL.
-    entryPoints: { 'pdf.worker': path.join(root, 'node_modules/pdfjs-dist/build/pdf.worker.mjs') },
-    outdir: path.join(outDir, 'webview'),
-    bundle: true,
-    platform: 'browser',
-    format: 'iife',
-    target: 'es2022',
-  },
+  ...webviewConfigs(chromeOutDir),
 ];
 
 // Data files pdf.js fetches at runtime: CJK character maps, standard fonts, image decoders, ICC profiles.
 const pdfjsDir = path.join(root, 'node_modules/pdfjs-dist');
-for (const dir of ['cmaps', 'standard_fonts', 'wasm', 'iccs']) {
-  await cp(path.join(pdfjsDir, dir), path.join(outDir, 'webview/pdfjs', dir), { recursive: true });
+for (const dist of [outDir, chromeOutDir]) {
+  for (const dir of ['cmaps', 'standard_fonts', 'wasm', 'iccs']) {
+    await cp(path.join(pdfjsDir, dir), path.join(dist, 'webview/pdfjs', dir), { recursive: true });
+  }
 }
+await copyChromeStatic();
 
 const bundledPackages = new Set();
 for (const config of configs) {
@@ -68,13 +96,27 @@ for (const config of configs) {
 }
 
 if (!watch) {
-  await writeThirdPartyNotices([...bundledPackages]);
+  // Both extensions bundle the same packages (the Chrome code adds none of its own).
+  const notices = await thirdPartyNotices([...bundledPackages]);
+  await writeFile(path.join(root, 'packages/vscode-extension/ThirdPartyNotices.txt'), notices);
+  await writeFile(path.join(chromeOutDir, 'ThirdPartyNotices.txt'), notices);
   // vsce reads the license from the extension folder; the source of truth is the repository root.
-  await cp(path.join(root, 'LICENSE'), path.join(root, 'packages/extension/LICENSE'));
+  await cp(path.join(root, 'LICENSE'), path.join(root, 'packages/vscode-extension/LICENSE'));
+  await cp(path.join(root, 'LICENSE'), path.join(chromeOutDir, 'LICENSE'));
 }
 
-// Collects the license texts of the npm packages bundled into dist into ThirdPartyNotices.txt.
-async function writeThirdPartyNotices(packageDirs) {
+/** Manifest, translated names, icons and pages of the Chrome extension. */
+async function copyChromeStatic() {
+  await mkdir(chromeOutDir, { recursive: true });
+  await cp(path.join(chromeDir, 'static'), chromeOutDir, { recursive: true });
+  for (const dir of ['_locales', 'icons']) {
+    await cp(path.join(chromeDir, dir), path.join(chromeOutDir, dir), { recursive: true });
+  }
+  await cp(path.join(chromeDir, 'manifest.json'), path.join(chromeOutDir, 'manifest.json'));
+}
+
+// The license texts of the npm packages bundled into dist, for ThirdPartyNotices.txt.
+async function thirdPartyNotices(packageDirs) {
   const packages = [];
   for (const dir of packageDirs) {
     const pkg = JSON.parse(await readFile(path.join(dir, 'package.json'), 'utf8'));
@@ -102,6 +144,6 @@ async function writeThirdPartyNotices(packageDirs) {
     'Office Workbench includes the following third-party software.\n\n' +
     'The pdf.js data files in dist/webview/pdfjs (character maps, standard fonts, image\n' +
     'decoders and ICC profiles) carry their own license files in the same folders.\n\n';
-  await writeFile(path.join(root, 'packages/extension/ThirdPartyNotices.txt'), header + sections.join('\n'));
   console.log(`ThirdPartyNotices.txt: ${packages.length} packages (${packages.map((p) => p.id).join(', ')})`);
+  return header + sections.join('\n');
 }

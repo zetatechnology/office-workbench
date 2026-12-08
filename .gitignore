@@ -5,5 +5,6 @@ out/
 .vscode-test/
 coverage/
 ~$*
-packages/extension/LICENSE
-packages/extension/ThirdPartyNotices.txt
+packages/vscode-extension/LICENSE
+packages/vscode-extension/ThirdPartyNotices.txt
+packages/chrome-extension/*.zip

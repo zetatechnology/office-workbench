@@ -48,8 +48,16 @@ onHostMessage(async (message) => {
 showMessage(app, 'Loading PDF…');
 void startWorker().then(() => send({ type: 'ready' }));
 
-/** Loads the worker bundle through a blob URL, since webviews block cross-origin worker scripts. */
+/**
+ * Loads the worker bundle through a blob URL, since webviews block cross-origin worker scripts.
+ * Hosts that serve the bundle from the page's own origin and forbid blob: workers (the Chrome
+ * extension) set `data-worker="url"` to load it directly.
+ */
 async function startWorker(): Promise<void> {
+  if (document.body.dataset.worker === 'url') {
+    pdfjsLib.GlobalWorkerOptions.workerPort = new Worker(`${assets}/pdf.worker.js`);
+    return;
+  }
   const source = await (await fetch(`${assets}/pdf.worker.js`)).blob();
   const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
   pdfjsLib.GlobalWorkerOptions.workerPort = new Worker(url);

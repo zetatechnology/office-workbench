@@ -1,12 +1,13 @@
 name: Mirror to public repository
 
 # Development happens in hiroyakubo/office-workbench; main and release tags are mirrored to the
-# public zetatechnology/office-workbench, where release.yml builds and publishes tagged versions.
+# public zetatechnology/office-workbench, where release.yml (v* tags, VS Code extension) and
+# release-chrome.yml (chrome-v* tags, Chrome extension) build and publish tagged versions.
 # PUBLIC_REPO_DEPLOY_KEY is the private half of a deploy key with write access to the public repository.
 on:
   push:
     branches: [main]
-    tags: ['v*']
+    tags: ['v*', 'chrome-v*']
 
 jobs:
   mirror:

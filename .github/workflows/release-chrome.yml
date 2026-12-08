@@ -1,0 +1,55 @@
+name: Release Chrome extension
+
+# Push a tag like chrome-v0.1.0 (matching packages/chrome-extension/manifest.json) to the
+# development repository; mirror.yml forwards it to the public zetatechnology/office-workbench,
+# where this workflow builds the zip, attaches it to a GitHub release and, when the secrets are
+# set, uploads it to the Chrome Web Store and submits it for publishing (it goes live after the
+# store's review). Secrets: CWS_EXTENSION_ID, CWS_CLIENT_ID, CWS_CLIENT_SECRET,
+# CWS_REFRESH_TOKEN, CWS_PUBLISHER_ID. Without them, upload the zip on the developer dashboard.
+# The first version is always submitted by hand (the store listing is filled in there).
+# The same zip can be uploaded to Edge Add-ons (Partner Center).
+on:
+  push:
+    tags: ['chrome-v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.repository == 'zetatechnology/office-workbench'
+    runs-on: ubuntu-latest
+    env:
+      CWS_EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check tag matches version
+        run: |
+          version=$(node -p "require('./packages/chrome-extension/manifest.json').version")
+          if [ "chrome-v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match manifest version $version" >&2
+            exit 1
+          fi
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run package:chrome
+      - run: npm run test:e2e
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" packages/chrome-extension/*.zip --title "Chrome extension ${GITHUB_REF_NAME#chrome-}" --notes-file packages/chrome-extension/CHANGELOG.md
+      - name: Upload to the Chrome Web Store
+        if: env.CWS_EXTENSION_ID != ''
+        env:
+          EXTENSION_ID: ${{ secrets.CWS_EXTENSION_ID }}
+          CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+        run: npx --yes chrome-webstore-upload-cli@4.0.2 --source packages/chrome-extension/*.zip
