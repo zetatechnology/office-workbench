@@ -15,10 +15,15 @@ const fixture = (name: string) => readFileSync(path.resolve(here, '../../../test
 let browser: Browser;
 let origin: string;
 
-/** Chrome for Testing with the extension. GitHub's Ubuntu runners block Chrome's sandbox (AppArmor). */
+/**
+ * Chrome for Testing with the extension. GitHub's Ubuntu runners block Chrome's sandbox (AppArmor).
+ * Chrome on Linux ignores --lang for the UI language and reads LANGUAGE/LANG instead, so set both.
+ */
 function launch(lang: string): Promise<Browser> {
   const args = [`--lang=${lang}`, ...(process.env.CI ? ['--no-sandbox'] : [])];
-  return puppeteer.launch({ headless: true, enableExtensions: [dist], pipe: true, args });
+  const posixLocale = lang.replace('-', '_');
+  const env = { ...process.env, LANGUAGE: posixLocale, LANG: `${posixLocale}.UTF-8` };
+  return puppeteer.launch({ headless: true, enableExtensions: [dist], pipe: true, args, env });
 }
 
 beforeAll(async () => {
